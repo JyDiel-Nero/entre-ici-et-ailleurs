@@ -11,7 +11,6 @@
  *    - OAUTH_CLIENT_SECRET = (your GitHub OAuth App client secret)
  */
 
-const SITE_ORIGIN = 'https://jydielintime.com';
 const GITHUB_AUTH  = 'https://github.com/login/oauth/authorize';
 const GITHUB_TOKEN = 'https://github.com/login/oauth/access_token';
 
@@ -19,6 +18,7 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const params = url.searchParams;
+  const SITE_ORIGIN = url.origin;
 
   const CLIENT_ID     = env.OAUTH_CLIENT_ID;
   const CLIENT_SECRET = env.OAUTH_CLIENT_SECRET;
@@ -72,11 +72,7 @@ export async function onRequest(context) {
     return errorPage(`Token exchange failed: ${e.message}`);
   }
 
-  /* ── Step 3: Return token to Decap CMS via postMessage ──
-     Decap n'écoute le message de succès QU'APRÈS le handshake :
-     1. le popup envoie « authorizing:github » à la fenêtre parente
-     2. Decap répond (même message) — c'est le signal qu'il écoute
-     3. le popup envoie alors « authorization:github:success:{...} »   */
+  /* ── Step 3: Return token to Decap CMS via postMessage ── */
   const html = `<!DOCTYPE html>
 <html>
 <head><title>Authentification…</title></head>
@@ -86,23 +82,16 @@ export async function onRequest(context) {
 </p>
 <script>
 (function(){
-  var token = ${JSON.stringify(token)};
-  var msg   = JSON.stringify({ token: token, provider: 'github' });
-
+  var msg = 'authorization:github:success:' + JSON.stringify({ token: ${JSON.stringify(token)}, provider: 'github' });
   if(!window.opener){
-    document.body.innerHTML = '<p style="font-family:sans-serif;color:#888;text-align:center;margin-top:40px">Connecté. Vous pouvez fermer cette fenêtre et retourner sur /admin.</p>';
+    document.body.innerHTML = '<p style="font-family:sans-serif;color:#888;text-align:center;margin-top:40px">Connecté. Vous pouvez fermer cette fenêtre.</p>';
     return;
   }
-
-  function receiveMessage(e){
-    /* Réponse du CMS au handshake → on peut envoyer le succès */
-    window.removeEventListener('message', receiveMessage);
-    e.source.postMessage('authorization:github:success:' + msg, e.origin);
-    setTimeout(function(){ window.close(); }, 500);
+  function receive(e){
+    window.removeEventListener('message', receive, false);
+    window.opener.postMessage(msg, e.origin);
   }
-  window.addEventListener('message', receiveMessage, false);
-
-  /* Étape 1 du handshake */
+  window.addEventListener('message', receive, false);
   window.opener.postMessage('authorizing:github', '*');
 })();
 </script>
