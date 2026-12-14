@@ -1232,6 +1232,25 @@ function buildGridPreview(pool){
     + '<div style="font-size:12px;color:var(--txt3);margin-top:12px;font-style:italic">Aperçu de la grille régulière, telle qu\u2019elle apparaît aujourd\u2019hui sur le site (toutes les images du pool, 3 colonnes).</div>';
 }
 
+/* Cadrage « couvrant » : l'image remplit toujours toute sa forme (plus de zones noires).
+   On garde le zoom et le décalage choisis, en les ajustant juste assez pour couvrir
+   la forme. pts = sommets de la forme, (cx,cy) = centre du zoom, size = côté de l'image. */
+function mosaicCoverFit(pts, cx, cy, s, tx, ty, size){
+  var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for(var i = 0; i < pts.length; i++){
+    x0 = Math.min(x0, pts[i][0]); x1 = Math.max(x1, pts[i][0]);
+    y0 = Math.min(y0, pts[i][1]); y1 = Math.max(y1, pts[i][1]);
+  }
+  if(!isFinite(x0) || !isFinite(y0)) return { s: s, tx: tx, ty: ty };
+  s = Math.max(s, (x1 - x0) / size, (y1 - y0) / size);
+  /* bornes du décalage pour que l'image (côté size*s) recouvre [x0,x1] et [y0,y1] */
+  var txMin = x1 - cx * (1 - s) - size * s, txMax = x0 - cx * (1 - s);
+  var tyMin = y1 - cy * (1 - s) - size * s, tyMax = y0 - cy * (1 - s);
+  tx = Math.min(txMax, Math.max(txMin, tx));
+  ty = Math.min(tyMax, Math.max(tyMin, ty));
+  return { s: s, tx: tx, ty: ty };
+}
+
 function buildMosaicSvg(map, opts){
   opts = opts || {};
   var interactive = opts.interactive;
@@ -1249,6 +1268,12 @@ function buildMosaicSvg(map, opts){
       var cr = entry.crop || { scale:1, x:0, y:0 };
       var s = cr.scale || 1;
       var tx = cr.x || 0, ty = cr.y || 0;
+      s = parseFloat(s); if(!isFinite(s) || s <= 0) s = 1;
+      tx = parseFloat(tx); if(!isFinite(tx)) tx = 0;
+      ty = parseFloat(ty); if(!isFinite(ty)) ty = 0;
+      /* même ajustement que le site : l'image couvre toute la forme */
+      var fitH = mosaicCoverFit(pts.map(function(q){ return [q[0]/2, q[1]/2]; }), fcx, fcy, s, tx, ty, 500);
+      s = fitH.s; tx = fitH.tx; ty = fitH.ty;
       /* transform = translate(offset) puis scale autour du centre de la forme */
       var transform = 'translate('+tx+','+ty+') translate('+fcx+','+fcy+') scale('+s+') translate('+(-fcx)+','+(-fcy)+')';
       fill = '<g clip-path="url(#mzc'+n+')"><rect x="0" y="0" width="500" height="500" fill="#03050A"/><image href="'+escAttr(imgPathG(entry.image))+'" x="0" y="0" width="500" height="500" preserveAspectRatio="xMidYMid slice" transform="'+transform+'"/></g>';
@@ -1992,6 +2017,19 @@ var REGLAGES_GROUPS = [
   { title:'Confidentialité', fields:[
     { key:'privacy_visible', label:'Afficher la page Confidentialité sur le site', type:'bool', def:true },
     { key:'privacy_text', label:'Texte additionnel (ajouté en bas de la page, sans écraser les sections)', type:'textarea' }
+  ]},
+  /* Textes d'interface ajoutés en décembre 2026 (proposés par Claude, à relire).
+     Vide = texte par défaut indiqué dans le libellé. */
+  { title:'Textes d\u2019interface (fin de texte, Cadran, page introuvable)', fields:[
+    { key:'ui_nl_cta_title', label:'Fin de texte — titre de l\u2019invitation à la newsletter (défaut : Recevoir les prochains textes)', type:'text' },
+    { key:'ui_nl_cta_text', label:'Fin de texte — phrase de l\u2019invitation (défaut : la note d\u2019Entretemps)', type:'text' },
+    { key:'ui_nl_cta_btn', label:'Fin de texte — bouton (défaut : Je m\u2019abonne)', type:'text' },
+    { key:'ui_hasard', label:'Bouton du texte au hasard (défaut : Un instant au hasard)', type:'text' },
+    { key:'ui_reprendre', label:'Cadran — reprise de lecture (défaut : Reprendre ma lecture)', type:'text' },
+    { key:'ui_lu', label:'Heures — marque des textes déjà lus (défaut : lu)', type:'text' },
+    { key:'ui_404_title', label:'Page introuvable — titre (défaut : Cet instant n\u2019existe pas)', type:'text' },
+    { key:'ui_404_text', label:'Page introuvable — texte', type:'textarea' },
+    { key:'ui_skip', label:'Accessibilité — lien « Aller au contenu »', type:'text' }
   ]}
 ];
 
@@ -2175,6 +2213,12 @@ function renderSections(){
           return '<option value="'+parts[0]+'"'+sel+'>'+esc(parts[1])+'</option>';
         }).join('')
     + '</select>'
+    + '</div>'
+    + '<div style="border:1px solid var(--gold-line);padding:16px;margin-bottom:14px">'
+    + '<div style="font-family:var(--ff-t);font-size:18px;color:var(--gold);margin-bottom:12px">Liens entre les sites (pied de page)</div>'
+    + [['reseau_blog','Libellé « Blog »','Blog'],['reseau_livres','Libellé « Livres »','Livres'],['reseau_liens','Libellé « Liens »','Liens'],['quicklink_livres','Entretemps — bouton vers le site des livres','Les livres']].map(function(f){
+        return '<label class="fl">'+esc(f[1])+'</label><input class="fi" id="sc_'+f[0]+'" value="'+escAttr(d[f[0]] != null ? d[f[0]] : f[2])+'">';
+      }).join('')
     + '</div>';
 
   main.innerHTML =
@@ -2207,6 +2251,9 @@ function saveSections(){
   if($('#sc_show_rss')) out.show_rss = $('#sc_show_rss').checked;
   if($('#sc_univers_shuffle')) out.univers_shuffle = $('#sc_univers_shuffle').checked;
   if($('#sc_default_sort')) out.default_sort = $('#sc_default_sort').value;
+  ['reseau_blog','reseau_livres','reseau_liens','quicklink_livres'].forEach(function(k){
+    var el = $('#sc_'+k); if(el) out[k] = el.value.trim();
+  });
 
   var content = JSON.stringify(out, null, 2);
   var btns = [$('#scSave'), $('#scSave2')];

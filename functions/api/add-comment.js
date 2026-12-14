@@ -8,6 +8,37 @@ function stripTags(str) {
   return str.replace(/<[^>]*>/g, "").trim();
 }
 
+/* Compte autorisé à répondre « en tant qu'auteur » (même règle que /api/cms) */
+const ALLOWED_LOGIN = "JyDiel-Nero";
+
+/* Vérifie auprès de GitHub que le jeton appartient bien au compte de l'auteur.
+   Avant cette vérification, n'importe quel en-tête « Bearer … » suffisait. */
+async function isOwnerToken(authHeader) {
+  const m = (authHeader || "").match(/^Bearer\s+(.+)$/i);
+  if (!m) return false;
+  try {
+    const res = await fetch("https://api.github.com/user", {
+      headers: {
+        "Authorization": "Bearer " + m[1].trim(),
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "Horloger-CMS",
+      },
+    });
+    if (!res.ok) return false;
+    const u = await res.json();
+    return !!(u && u.login && u.login.toLowerCase() === ALLOWED_LOGIN.toLowerCase());
+  } catch (_) {
+    return false;
+  }
+}
+
+/* Empreinte de l'adresse IP (jamais stockée en clair) pour limiter la fréquence */
+async function ipHash(ip, salt) {
+  const data = new TextEncoder().encode((salt || "eia-comments") + "|" + ip);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, "0"); }).join("").slice(0, 32);
+}
+
 export async function onRequestPost(context) {
   const headers = {
     "Access-Control-Allow-Origin": "*",
@@ -17,7 +48,12 @@ export async function onRequestPost(context) {
 
   try {
     const body = await context.request.json();
-    const { slug, name, text, replyTo, adminReply } = body;
+    const { slug, name, text, replyTo, adminReply, website } = body;
+
+    /* Champ piège invisible : seul un robot le remplit. On fait semblant d'accepter. */
+    if (website) {
+      return new Response(JSON.stringify({ id: "x", name: stripTags(name || ""), text: stripTags(text || ""), date: new Date().toISOString(), approved: true, replyTo: null, isAdmin: false }), { status: 201, headers });
+    }
 
     const cleanName = stripTags(name || "");
     const cleanText = stripTags(text || "");
@@ -35,16 +71,28 @@ export async function onRequestPost(context) {
       return new Response(JSON.stringify({ error: "Slug requis." }), { status: 400, headers });
     }
 
-    /* Vérification admin basique */
+    /* Vérification de l'auteur : le jeton doit appartenir au compte ALLOWED_LOGIN */
     let isAdmin = false;
     if (adminReply) {
-      const authHeader = context.request.headers.get("Authorization") || "";
-      if (authHeader.startsWith("Bearer ")) {
-        isAdmin = true; /* L'utilisateur est authentifié */
+      isAdmin = await isOwnerToken(context.request.headers.get("Authorization"));
+      if (!isAdmin) {
+        return new Response(JSON.stringify({ error: "Session d'auteur expirée : reconnectez-vous à L'Horloger, puis réessayez." }), { status: 403, headers });
       }
     }
 
     const kv = context.env.EIA_KV;
+
+    /* Limite : un commentaire par minute et par visiteur (l'auteur n'est pas limité) */
+    if (!isAdmin) {
+      try {
+        const ip = context.request.headers.get("CF-Connecting-IP") || "unknown";
+        const rlKey = "rl:comment:" + (await ipHash(ip, context.env.LIKES_SALT));
+        if (await kv.get(rlKey)) {
+          return new Response(JSON.stringify({ error: "Merci de patienter une minute avant un nouveau commentaire." }), { status: 429, headers });
+        }
+        await kv.put(rlKey, "1", { expirationTtl: 60 });
+      } catch (_) {}
+    }
     const key = `comments:${slug}`;
 
     let data = { comments: [] };
