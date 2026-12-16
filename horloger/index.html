@@ -183,6 +183,7 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
         <a data-view="dash"><span class="ico">&#9632;</span><span>Cadran</span></a>
         <a data-view="reglages"><span class="ico">&#9881;</span><span>Réglages du Cadran</span></a>
         <a data-view="sections"><span class="ico">&#9776;</span><span>Sections du site</span></a>
+        <a data-view="themes"><span class="ico">&#9680;</span><span>Thèmes du site</span></a>
         <a data-view="media"><span class="ico">&#9640;</span><span>Médiathèque</span></a>
       </nav>
       <div class="side-foot">
@@ -206,6 +207,26 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
 'use strict';
 
 var TOKEN_KEY = 'horloger-token';
+
+/* ── Images juste téléversées (v2026-12-13-7) ──
+   Une image téléversée est écrite tout de suite sur GitHub, mais le site ne la sert
+   qu'après le déploiement Cloudflare (1 à 2 minutes) : entre-temps elle paraissait
+   « cassée ». Dans L'Horloger, on l'affiche alors directement depuis GitHub. */
+var REPO_RAW = 'https://raw.githubusercontent.com/JyDiel-Nero/entre-ici-et-ailleurs/main';
+document.addEventListener('error', function(e){
+  var el = e.target; if(!el || !el.getAttribute) return;
+  var tag = (el.tagName || '').toLowerCase();
+  if(tag !== 'img' && tag !== 'image') return;
+  if(el.getAttribute('data-raw')) return; /* déjà tenté : on laisse le comportement normal */
+  var attr = tag === 'img' ? 'src' : 'href';
+  var src = el.getAttribute(attr) || '';
+  var m = src.replace(/^https?:\/\/[^\/]+/, '').match(/^\/?((?:images|media)\/uploads\/[^?#]+)$/);
+  if(!m) return;
+  e.stopPropagation(); /* évite le masquage immédiat par le onerror de la vignette */
+  el.setAttribute('data-raw', '1');
+  el.setAttribute('title', 'Visible sur le site après le prochain déploiement (1 à 2 min)');
+  el.setAttribute(attr, REPO_RAW + '/' + m[1]);
+}, true);
 var THEME_KEY = 'horloger-theme';
 var TAGS = ['POÉSIE','MÉDITATION','PRIÈRE','RÉFLEXION','RÉCIT'];
 
@@ -2312,9 +2333,142 @@ function saveSections(){
   });
 }
 
+/* ══════════════════════════════════════════════════════════════
+   THÈMES DU SITE — theme-config.json (thèmes proposés) + theme.json
+   (couleurs personnalisées du thème Nuit). Ajouté en v2026-12-13-7 :
+   ce réglage n'existait que dans l'ancien CMS Decap (/admin).
+   ══════════════════════════════════════════════════════════════ */
+var THEMES_DEF = [
+  { key:'dark',    label:'Nuit',              deep:'#03050A', gold:'#C9A96E', defOn:true  },
+  { key:'light',   label:'Jour',              deep:'#FFFDF9', gold:'#14325A', defOn:true  },
+  { key:'sepia',   label:'Sépia',             deep:'#FFFAF0', gold:'#4A2E10', defOn:true  },
+  { key:'notos',   label:'Notos (été)',       deep:'#FEF6E4', gold:'#B87333', defOn:false },
+  { key:'argeste', label:'Argeste (automne)', deep:'#F0EEE8', gold:'#6B6B6B', defOn:false },
+  { key:'boree',   label:'Borée (hiver)',     deep:'#F5F9FC', gold:'#1F4A66', defOn:false },
+  { key:'zephyr',  label:'Zéphyr (printemps)',deep:'#F3F8EE', gold:'#3B5C3A', defOn:false }
+];
+var THEME_COLORS_DEF = [
+  { key:'theme_deep',       label:'Fond',      def:'#03050A' },
+  { key:'theme_night',      label:'Sections',  def:'#060D18' },
+  { key:'theme_ink',        label:'Encarts',   def:'#0D1D2C' },
+  { key:'theme_gold',       label:'Or',        def:'#C9A96E' },
+  { key:'theme_gold_light', label:'Or clair',  def:'#E8C98A' },
+  { key:'theme_gold_dark',  label:'Or foncé',  def:'#A8884E' }
+];
+var themesState = { cfg:{}, cfgSha:null, col:{}, colSha:null };
+
+function themeEnabled(cfg, t){
+  var v = cfg['theme_enable_'+t.key];
+  return t.defOn ? v !== false : v === true; /* même règle que le site */
+}
+
+function viewThemes(){
+  var main = document.getElementById('main');
+  main.innerHTML = '<div class="center-load"><span class="spinner"></span> Chargement des thèmes…</div>';
+  var readOpt = function(file){
+    return api({action:'read', file:file}).catch(function(err){ if(err && err.status === 404) return {content:'{}', sha:null}; throw err; });
+  };
+  Promise.all([readOpt('data/theme-config.json'), readOpt('data/theme.json')]).then(function(r){
+    try{ themesState.cfg = JSON.parse(r[0].content || '{}') || {}; }catch(e){ themesState.cfg = {}; }
+    try{ themesState.col = JSON.parse(r[1].content || '{}') || {}; }catch(e){ themesState.col = {}; }
+    themesState.cfgSha = r[0].sha; themesState.colSha = r[1].sha;
+    renderThemes();
+  }).catch(function(err){
+    main.innerHTML = '<div class="empty">Chargement impossible.<br><span style="font-size:13px">'+esc(err.message)+'</span></div>';
+  });
+}
+
+function renderThemes(){
+  var main = document.getElementById('main');
+  var cfg = themesState.cfg, col = themesState.col;
+  var def = cfg.theme_default || 'dark';
+  var cards = THEMES_DEF.map(function(t){
+    var on = themeEnabled(cfg, t);
+    return '<label style="display:flex;align-items:center;gap:12px;border:1px solid var(--gold-line);padding:10px 14px;margin-bottom:8px;cursor:pointer">'
+      + '<input type="checkbox" class="th-on" data-key="'+t.key+'" '+(on?'checked':'')+' style="accent-color:var(--gold);width:17px;height:17px;flex:none">'
+      + '<span style="width:46px;height:26px;flex:none;border:1px solid var(--gold-line);background:'+t.deep+';display:flex;align-items:center;justify-content:center;font-family:Georgia;font-size:15px;color:'+t.gold+'">Aa</span>'
+      + '<span style="flex:1;font-size:14px;color:var(--txt2)">'+esc(t.label)+'</span>'
+      + '<span style="font-size:12px;color:var(--txt3);display:flex;align-items:center;gap:6px"><input type="radio" name="thDef" value="'+t.key+'" '+(def===t.key?'checked':'')+' style="accent-color:var(--gold)"> par défaut</span>'
+      + '</label>';
+  }).join('');
+  var colors = THEME_COLORS_DEF.map(function(c){
+    var v = col[c.key] || '';
+    return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'
+      + '<input type="color" class="th-pick" data-key="'+c.key+'" value="'+escAttr(/^#[0-9a-fA-F]{6}$/.test(v)?v:c.def)+'" style="width:38px;height:30px;padding:0;border:1px solid var(--gold-line);background:none;flex:none">'
+      + '<span style="width:90px;font-size:13px;color:var(--txt2)">'+esc(c.label)+'</span>'
+      + '<input class="fi th-col" data-key="'+c.key+'" value="'+escAttr(v)+'" placeholder="'+c.def+' (par défaut)" style="max-width:190px">'
+      + '</div>';
+  }).join('');
+  main.innerHTML =
+    '<div class="vhead"><div class="vtitle">Thèmes du site</div>'
+    + '<div class="vactions"><button class="btn solid" id="thSave">Enregistrer</button></div></div>'
+    + '<div style="font-size:13px;color:var(--txt3);margin-bottom:20px">Cochez les thèmes que les visiteurs peuvent choisir avec le bouton ☽ du site, et celui affiché à la première visite. Un visiteur qui a déjà choisi un thème le garde, tant qu’il reste proposé.</div>'
+    + '<div style="max-width:640px">' + cards
+    + '<div style="margin:26px 0 10px;font-family:var(--ff-t);font-size:19px;color:var(--gold);border-bottom:1px solid var(--gold-line);padding-bottom:6px">Couleurs personnalisées du thème Nuit</div>'
+    + '<div style="font-size:12px;color:var(--txt3);margin-bottom:12px">Facultatif. Laissez vide pour garder les couleurs d’origine (nuit et or).</div>'
+    + colors
+    + '<button class="btn ghost" id="thReset" type="button" style="margin-top:6px;font-size:12px;padding:6px 14px">Revenir aux couleurs d’origine</button>'
+    + '<button class="btn solid" id="thSave2" style="width:100%;padding:12px;margin-top:22px">Enregistrer les thèmes</button></div>';
+
+  var mark = function(){ state.dirty = true; };
+  Array.prototype.forEach.call(main.querySelectorAll('input'), function(i){ i.addEventListener('change', mark); i.addEventListener('input', mark); });
+  Array.prototype.forEach.call(main.querySelectorAll('.th-pick'), function(p){
+    p.addEventListener('input', function(){ var t = main.querySelector('.th-col[data-key="'+p.getAttribute('data-key')+'"]'); if(t) t.value = p.value.toUpperCase(); });
+  });
+  /* cocher « par défaut » active aussi le thème */
+  Array.prototype.forEach.call(main.querySelectorAll('input[name="thDef"]'), function(r){
+    r.addEventListener('change', function(){ var cb = main.querySelector('.th-on[data-key="'+r.value+'"]'); if(cb) cb.checked = true; });
+  });
+  $('#thReset').addEventListener('click', function(){
+    Array.prototype.forEach.call(main.querySelectorAll('.th-col'), function(t){ t.value = ''; });
+    THEME_COLORS_DEF.forEach(function(c){ var p = main.querySelector('.th-pick[data-key="'+c.key+'"]'); if(p) p.value = c.def; });
+    state.dirty = true;
+  });
+  $('#thSave').addEventListener('click', saveThemes);
+  $('#thSave2').addEventListener('click', saveThemes);
+}
+
+function saveThemes(){
+  var main = document.getElementById('main');
+  var cfg = {}; for(var k in themesState.cfg){ cfg[k] = themesState.cfg[k]; }
+  THEMES_DEF.forEach(function(t){ var cb = main.querySelector('.th-on[data-key="'+t.key+'"]'); if(cb) cfg['theme_enable_'+t.key] = cb.checked; });
+  var r = main.querySelector('input[name="thDef"]:checked');
+  cfg.theme_default = r ? r.value : (cfg.theme_default || 'dark');
+  var anyOn = THEMES_DEF.some(function(t){ return cfg['theme_enable_'+t.key]; });
+  if(!anyOn){ toast('Gardez au moins un thème coché.', 'err', 3500); return; }
+  if(!cfg['theme_enable_'+cfg.theme_default]){ cfg['theme_enable_'+cfg.theme_default] = true; }
+
+  var col = {}; for(var k2 in themesState.col){ col[k2] = themesState.col[k2]; }
+  var bad = null;
+  Array.prototype.forEach.call(main.querySelectorAll('.th-col'), function(t){
+    var v = (t.value || '').trim();
+    if(v && !/^#[0-9a-fA-F]{6}$/.test(v)) bad = v;
+    col[t.getAttribute('data-key')] = v;
+  });
+  if(bad){ toast('Couleur invalide : '+bad+' (format #RRGGBB).', 'err', 4000); return; }
+
+  var btns = [$('#thSave'), $('#thSave2')]; btns.forEach(function(b){ if(b) b.disabled = true; });
+  if($('#thSave')) $('#thSave').innerHTML = '<span class="spinner"></span> Enregistrement…';
+  var done = function(){ btns.forEach(function(b){ if(b) b.disabled = false; }); if($('#thSave')) $('#thSave').textContent = 'Enregistrer'; };
+
+  api({action:'write', file:'data/theme-config.json', content:JSON.stringify(cfg, null, 2), sha:themesState.cfgSha, message:'Horloger : thèmes du site'})
+  .then(function(res){
+    themesState.cfgSha = res.sha; themesState.cfg = cfg;
+    return api({action:'write', file:'data/theme.json', content:JSON.stringify(col, null, 2), sha:themesState.colSha, message:'Horloger : couleurs du thème Nuit'});
+  }).then(function(res){
+    themesState.colSha = res.sha; themesState.col = col; state.dirty = false;
+    toast('Thèmes enregistrés ✓ (en ligne après le déploiement, 1 à 2 min)', 'ok', 3500); done();
+    renderThemes();
+  }).catch(function(err){
+    done();
+    if(err.status === 409) toast('Conflit : rechargez (changement externe).', 'err', 4000);
+    else toast('Échec : '+err.message, 'err', 4000);
+  });
+}
+
 var VIEWS = {
   edit: function(){viewEdit();}, list: viewList, plan: viewPlan, dash: viewDash, media: viewMedia,
-  recueil: viewRecueil, reglages: viewReglages, sections: viewSections,
+  recueil: viewRecueil, reglages: viewReglages, sections: viewSections, themes: viewThemes,
   minutes: function(){ viewSection('minutes'); },
   secondes: function(){ viewSection('secondes'); },
   oeuvres: function(){ viewSection('oeuvres'); }

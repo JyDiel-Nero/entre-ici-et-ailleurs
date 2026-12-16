@@ -41,6 +41,8 @@ const WRITABLE = {
   'data/settings.json': true,
   'data/sections-config.json': true,
   'data/custom-sections.json': true,
+  'data/theme-config.json': true,   /* thèmes proposés (écran Thèmes, v2026-12-13-7) */
+  'data/theme.json': true,          /* couleurs personnalisées du thème Nuit */
 };
 
 /* Médiathèque : dossiers et contraintes */

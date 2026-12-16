@@ -3784,6 +3784,16 @@ document.addEventListener('DOMContentLoaded', function(){
     var a = getAvailableThemes();
     if(a.length <= 1 && themeBtn) themeBtn.style.display = 'none';
     else if(themeBtn) themeBtn.style.display = '';
+    /* Visiteur sans choix enregistré : appliquer le thème par défaut réglé dans
+       L'Horloger (le thème initial était choisi avant le chargement de ce réglage,
+       si bien que le « thème par défaut » restait toujours Nuit). */
+    var hasChoice = null; try{ hasChoice = localStorage.getItem('eia-theme'); }catch(e){}
+    if(!hasChoice){
+      var d0 = getDefaultTheme();
+      if(a.indexOf(d0) === -1) d0 = a[0];
+      if(d0 === 'dark') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', d0);
+    }
     /* Re-apply in case available themes changed */
     var current = document.documentElement.getAttribute('data-theme') || 'dark';
     if(a.indexOf(current) === -1){
