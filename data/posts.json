@@ -1,6 +1,18 @@
 {
   "posts": [
     {
+      "slug": "yeay-27",
+      "title": "Yeay 27",
+      "tag": "POÉSIE",
+      "date": "16/12/2026 08:35 à 21:22",
+      "author": "J.Y.D.",
+      "excerpt": "Chacun de mes jours de mémoire\nOnt en registre un soleil de gloire",
+      "body": "Each of my birthday\nIs a sunny day\nThe sun always comes from the inside\nAnd how wondrous is it\nWhen I see it in the sky, \nWhile I'm on my way.\n\nChacun de mes jours de mémoire\nOnt en registre un soleil de gloire\nC'est pour moi une immense joie\nQue de me lever et de voir flamme\nQui oscille sur les parebrises\nEt les fenêtres des hôtels de Nogent\n\nAujourd'hui le ciel fut en fête\nDe l'or et du rubis par dessus ma tête\nCandeur, bonhomie, gratitude\nFurent là à leurs habitudes\nTemps de silence toujours présents\nPour contempler ces 9863 présents\n\nJe confronte choix à faire,\nConsommer de la lumière\nOu de l'encre sur terre.\nMon devolu sur le dernier venu\nCar lumière plein l'atmosphère\nMais point de chaleur bienvenue\n\nEt là dans la douce boiserie\nDes parchemins encrés\nJ'ai regarder mes ans de vie\nEt mon Sauveur remercié.\nJ'ai noté ses clins d'oeil \nEt eu la larme à l'oeil.\n\nLa fin du jour est bien venue\nLa nuit n'est point à l'amertume\nJe peux voir le soleil briller\nMême si le temps est givré\nVoilà le temps du crépuscule\nMais le jour point ne recule.",
+      "published": true,
+      "cover": "/images/uploads/261216-mxqmhysh.jpg",
+      "publishDate": "2026-12-16T22:10:00.000+01:00"
+    },
+    {
       "slug": "le-seul",
       "title": "Le Seul",
       "tag": "POÉSIE",
