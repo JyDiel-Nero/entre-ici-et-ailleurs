@@ -1418,6 +1418,33 @@ var GALLERY_MOSAIC = null;
 var MOSAIC_GEO = {"1":[[285.4,0],[0,0],[0,412.8],[235.8,289.1]],"2":[[285.8,-2],[236,290.7],[617.5,290.7],[611.4,-2]],"3":[[1000,290.7],[1000,0],[611.5,0],[617.5,290.7]],"4":[[616.1,289.7],[236,290.7],[393.5,527.1]],"5":[[1002.2,290.7],[616.1,289.7],[736.8,581.8],[1000,593.4]],"6":[[-2.4,414.1],[0,613.6],[393.4,526],[235.8,289.1]],"7":[[736.7,579.3],[616.1,289.7],[393.5,527.1],[531.9,813.1]],"8":[[-2.2,614.1],[0,813.8],[533.4,814.1],[393.4,526]],"9":[[531.9,813.1],[754.9,1000],[735.8,581.8]],"10":[[1002.2,593.5],[736.8,581.8],[755,1002.2],[1000,1000]],"11":[[265.3,1002.4],[323.7,814.7],[0,813.8],[0,1000]],"12":[[266,1000],[752.4,1000],[533.4,814.1],[323.7,814.7]]};
 var MOSAIC_CENTERS = {"1":[122,171],"2":[437,148],"3":[807,145],"4":[415,369],"5":[838,430],"6":[169,465],"7":[568,552],"8":[248,696],"9":[675,799],"10":[873,792],"11":[148,905],"12":[474,920]};
 var MOSAIC_N = 12;
+/* Mode « Chaque jour » : 12 images différentes chaque jour (jour de Paris, identique
+   pour tous les visiteurs). Rotation complète : toutes les images visibles passent
+   une fois avant qu'une ne revienne ; l'ordre est remélangé à chaque nouveau cycle. */
+function mosaicParisDayIndex(d){
+  d = d || new Date();
+  try{
+    var p = new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'}).format(d).split('-');
+    return Math.floor(Date.UTC(+p[0], +p[1]-1, +p[2]) / 864e5);
+  }catch(e){ return Math.floor((d.getTime() - d.getTimezoneOffset()*6e4) / 864e5); }
+}
+function mosaicDailySelection(pool, dayIndex){
+  var visible = pool.filter(function(it){ return it && typeof it.image === 'string' && it.image && it.published !== false; });
+  var n = visible.length;
+  if(n <= MOSAIC_N) return visible.slice();
+  if(dayIndex == null) dayIndex = mosaicParisDayIndex();
+  var perCycle = Math.ceil(n / MOSAIC_N);
+  var cycle = Math.floor(dayIndex / perCycle), pos = dayIndex - cycle * perCycle;
+  /* ordre stable (par chemin) puis mélange déterministe propre au cycle */
+  var arr = visible.slice().sort(function(a,b){ return a.image < b.image ? -1 : a.image > b.image ? 1 : 0; });
+  var seed = (cycle * 2654435761) >>> 0;
+  function rng(){ seed = (seed + 0x6D2B79F5) >>> 0; var t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  for(var i = n - 1; i > 0; i--){ var j = Math.floor(rng() * (i + 1)); var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; }
+  var out = arr.slice(pos * MOSAIC_N, pos * MOSAIC_N + MOSAIC_N);
+  /* dernier jour du cycle : on complète avec le début du cycle (sans doublon) */
+  for(var k = 0; out.length < MOSAIC_N && k < n; k++){ if(out.indexOf(arr[k]) === -1) out.push(arr[k]); }
+  return out;
+}
 function mosaicAutoSelection(pool, year, month){
   var visible = pool.filter(function(it){ return it.image && it.published !== false; });
   if(visible.length < MOSAIC_N) return visible.slice();
@@ -1481,7 +1508,7 @@ function mosaicResolveForSite(){
     }
   } else {
     var now = new Date();
-    var sel = mosaicAutoSelection(GALLERY, now.getFullYear(), now.getMonth());
+    var sel = (cfg.mode === 'daily') ? mosaicDailySelection(GALLERY) : mosaicAutoSelection(GALLERY, now.getFullYear(), now.getMonth());
     for(var i2=0;i2<sel.length && i2<MOSAIC_N;i2++){ map[i2+1]={image:sel[i2].image,title:sel[i2].title||'',crop:sel[i2].crop||null}; }
   }
   return map;

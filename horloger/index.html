@@ -1008,6 +1008,33 @@ var MOSAIC_N = 12;
 
 /* Sélectionne les 12 images du mois pour le mode auto (déterministe).
    Tirage stable pour un mois donné, différent d'un mois à l'autre. */
+/* Mode « Chaque jour » : 12 images différentes chaque jour (jour de Paris, identique
+   pour tous les visiteurs). Rotation complète : toutes les images visibles passent
+   une fois avant qu'une ne revienne ; l'ordre est remélangé à chaque nouveau cycle. */
+function mosaicParisDayIndex(d){
+  d = d || new Date();
+  try{
+    var p = new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'}).format(d).split('-');
+    return Math.floor(Date.UTC(+p[0], +p[1]-1, +p[2]) / 864e5);
+  }catch(e){ return Math.floor((d.getTime() - d.getTimezoneOffset()*6e4) / 864e5); }
+}
+function mosaicDailySelection(pool, dayIndex){
+  var visible = pool.filter(function(it){ return it && typeof it.image === 'string' && it.image && it.published !== false; });
+  var n = visible.length;
+  if(n <= MOSAIC_N) return visible.slice();
+  if(dayIndex == null) dayIndex = mosaicParisDayIndex();
+  var perCycle = Math.ceil(n / MOSAIC_N);
+  var cycle = Math.floor(dayIndex / perCycle), pos = dayIndex - cycle * perCycle;
+  /* ordre stable (par chemin) puis mélange déterministe propre au cycle */
+  var arr = visible.slice().sort(function(a,b){ return a.image < b.image ? -1 : a.image > b.image ? 1 : 0; });
+  var seed = (cycle * 2654435761) >>> 0;
+  function rng(){ seed = (seed + 0x6D2B79F5) >>> 0; var t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  for(var i = n - 1; i > 0; i--){ var j = Math.floor(rng() * (i + 1)); var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; }
+  var out = arr.slice(pos * MOSAIC_N, pos * MOSAIC_N + MOSAIC_N);
+  /* dernier jour du cycle : on complète avec le début du cycle (sans doublon) */
+  for(var k = 0; out.length < MOSAIC_N && k < n; k++){ if(out.indexOf(arr[k]) === -1) out.push(arr[k]); }
+  return out;
+}
 function mosaicAutoSelection(pool, year, month){
   var visible = pool.filter(function(it){ return it.image && it.published !== false; });
   if(visible.length < MOSAIC_N) return visible.slice(); /* masquage : on renvoie ce qu'on a */
@@ -1211,7 +1238,7 @@ function mosaicResolveImages(){
     }
   } else {
     var now = new Date();
-    var sel = mosaicAutoSelection(listState.items, now.getFullYear(), now.getMonth());
+    var sel = (cfg.mode === 'daily') ? mosaicDailySelection(listState.items) : mosaicAutoSelection(listState.items, now.getFullYear(), now.getMonth());
     for(var i=0;i<sel.length && i<MOSAIC_N;i++){
       map[i+1] = { image: sel[i].image, crop: sel[i].crop || null };
     }
@@ -1315,6 +1342,7 @@ function renderMosaicTab(){
     +   '<span style="font-size:12px;color:var(--txt4)">Sélection :</span>'
     +   '<button class="btn ghost mzmode" data-mode="auto" style="padding:6px 14px;font-size:12px'+(cfg.mode==='auto'?';border-color:var(--gold-soft);color:var(--gold)':'')+'">Automatique (mensuel)</button>'
     +   '<button class="btn ghost mzmode" data-mode="manual" style="padding:6px 14px;font-size:12px'+(cfg.mode==='manual'?';border-color:var(--gold-soft);color:var(--gold)':'')+'">Manuel (je choisis)</button>'
+    +   '<button class="btn ghost mzmode" data-mode="daily" style="padding:6px 14px;font-size:12px'+(cfg.mode==='daily'?';border-color:var(--gold-soft);color:var(--gold)':'')+'">Chaque jour</button>'
     +   '<span style="flex:1"></span>'
     +   '<button class="btn solid" id="mzSave">Enregistrer</button>'
     + '</div>'
@@ -1322,7 +1350,9 @@ function renderMosaicTab(){
     + '<div style="font-size:12px;color:var(--txt3);margin-bottom:16px">'
     +   (cfg.layout!=='mosaic'
         ? 'Le site affichera la grille régulière classique (toutes les images du pool). Aperçu ci-dessous. Choisissez « Mosaïque » pour la vitrine géométrique de 12 images.'
-        : (cfg.mode==='auto'
+        : (cfg.mode==='daily'
+        ? 'La mosaïque change chaque jour (minuit, heure de Paris) : 12 images du pool, toutes passent une fois avant de revenir. Cliquez une image pour ajuster son cadrage, qui la suivra partout.'
+        : cfg.mode==='auto'
         ? 'La mosaïque change chaque mois : 12 images tirées de votre pool, placées dans l\u2019ordre. Cliquez une image pour ajuster son cadrage (zoom + position), qui la suivra partout.'
         : 'Cliquez une forme pour choisir son image, puis ajustez son cadrage (zoom + glisser) spécifique à cette forme.'))
     + '</div>'
@@ -1362,6 +1392,13 @@ function renderMosaicSide(){
   var side = document.getElementById('mzSide');
   if(!side) return;
   var cfg = getMosaicConfig();
+  if(cfg.mode === 'daily'){
+    var nbVis = listState.items.filter(function(it){ return it && it.image && it.published !== false; }).length;
+    side.innerHTML = '<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--txt4);margin-bottom:10px">Aperçu du jour</div>'
+      + '<div style="font-family:var(--ff-t);font-size:20px;color:var(--gold);margin-bottom:6px">'+new Date().toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'long',year:'numeric'})+'</div>'
+      + '<p style="font-size:13px;color:var(--txt3);line-height:1.7">'+nbVis+' image(s) visibles : chacune revient tous les '+Math.max(1,Math.ceil(nbVis/MOSAIC_N))+' jour(s). Plus le pool grandit, plus la mosaïque se renouvelle.</p>';
+    return;
+  }
   if(cfg.mode === 'auto'){
     var now = new Date();
     var mois = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
