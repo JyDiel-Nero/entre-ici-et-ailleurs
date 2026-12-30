@@ -39,5 +39,9 @@
   "univers_shuffle": false,
   "default_sort": "pub-newest",
   "show_contact": true,
-  "show_univers": true
+  "show_univers": true,
+  "reseau_blog": "Blog",
+  "reseau_livres": "Livres",
+  "reseau_liens": "Liens",
+  "quicklink_livres": "Les livres"
 }
