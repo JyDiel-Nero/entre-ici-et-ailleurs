@@ -66,6 +66,7 @@ input,select,textarea{font-family:var(--ff-b)}
 .nav a:hover{color:var(--gold);background:rgba(201,169,110,.04)}
 .nav a.active{color:var(--gold);border-left-color:var(--gold);background:rgba(201,169,110,.06)}
 .nav .ico{font-size:17px;width:18px;text-align:center}
+.nav a.nav-site{margin-top:10px;border-top:1px solid var(--gold-line);color:var(--gold)}
 .side-foot{padding:14px 18px;border-top:1px solid var(--gold-line);font-size:11px;color:var(--txt4)}
 .side-foot .who{color:var(--txt3);margin:4px 0}
 .theme-toggle{display:flex;align-items:center;gap:6px;margin-top:10px;background:transparent;border:1px solid var(--gold-line);color:var(--gold);font-size:11px;padding:6px 10px;width:100%;justify-content:center}
@@ -168,6 +169,7 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
   .nav a,.nav a span{display:flex}
   .nav a{flex:0 0 auto;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:74px;min-height:58px;padding:6px 4px;border-left:0;border-top:2px solid transparent;font-size:10px;line-height:1.15;text-align:center;white-space:normal}
   .nav a.active{border-top-color:var(--gold);border-left-color:transparent}
+  .nav a.nav-site{margin-top:0;border-top:2px solid transparent;border-left:1px solid var(--gold-line)}
   .nav .ico{font-size:20px;width:auto;justify-content:center}
   .side-foot{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:4px 6px;border-top:0;border-left:1px solid var(--gold-line)}
   .side-foot .who,.side-foot .lbl{display:none}
@@ -223,6 +225,7 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
         <a data-view="sections"><span class="ico">&#9776;</span><span>Sections du site</span></a>
         <a data-view="themes"><span class="ico">&#9680;</span><span>Thèmes du site</span></a>
         <a data-view="media"><span class="ico">&#9640;</span><span>Médiathèque</span></a>
+        <a href="/" id="navSite" class="nav-site" title="Ouvrir le site (le Cadran) sans quitter l'application"><span class="ico">&#9719;</span><span>Voir le site</span></a>
       </nav>
       <div class="side-foot">
         <div class="lbl" style="font-size:9px;letter-spacing:.1em;color:var(--txt4)">CONNECTÉ</div>
@@ -2578,7 +2581,7 @@ document.getElementById('themeToggle').addEventListener('click', function(){
   var cur = document.documentElement.getAttribute('data-theme')==='light' ? 'light' : 'dark';
   applyTheme(cur==='light' ? 'dark' : 'light');
 });
-Array.prototype.forEach.call(document.querySelectorAll('#nav a'), function(a){
+Array.prototype.forEach.call(document.querySelectorAll('#nav a[data-view]'), function(a){
   a.addEventListener('click', function(e){ e.preventDefault(); go(a.getAttribute('data-view')); });
 });
 

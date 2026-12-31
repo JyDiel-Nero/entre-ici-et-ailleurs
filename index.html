@@ -4684,5 +4684,18 @@ window.openRecueilPanel = openRecueilPanel;
   <button type="button" id="installBannerBtn" style="flex:none;background:rgba(201,169,110,.12);border:1px solid rgba(201,169,110,.4);color:var(--gold);font-family:var(--ff-b);font-size:12px;padding:9px 16px;cursor:pointer;letter-spacing:.06em;white-space:nowrap">Installer</button>
   <button type="button" id="installBannerClose" aria-label="Fermer" style="flex:none;background:transparent;border:none;color:rgba(201,169,110,.5);font-size:20px;cursor:pointer;line-height:1;padding:0 2px">&#215;</button>
 </div>
+<script>
+/* v9 : accès direct à L'Horloger, visible seulement sur l'appareil où l'auteur s'est connecté à l'atelier */
+(function(){
+  var t = null; try{ t = localStorage.getItem('horloger-token'); }catch(e){}
+  if(!t) return;
+  var a = document.createElement('a');
+  a.href = '/horloger/'; a.id = 'toHorloger'; a.title = 'Ouvrir L\u2019Horloger (atelier)';
+  a.setAttribute('aria-label', 'Ouvrir L\u2019Horloger');
+  a.innerHTML = '&#9719;<span>L\u2019Horloger</span>';
+  a.style.cssText = 'position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9000;display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid rgba(201,169,110,.45);background:rgba(3,5,10,.88);color:#C9A96E;font:15px Georgia,serif;text-decoration:none;border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+  document.body.appendChild(a);
+})();
+</script>
 </body>
 </html>
