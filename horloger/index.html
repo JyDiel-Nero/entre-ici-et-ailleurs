@@ -2,7 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/horloger/manifest.webmanifest">
+<meta name="theme-color" content="#03050A">
+<link rel="icon" type="image/png" sizes="192x192" href="/images/horloger-192.png">
+<link rel="apple-touch-icon" href="/images/horloger-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="L'Horloger">
 <meta name="robots" content="noindex, nofollow">
 <title>L'Horloger — Atelier du temps</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -149,6 +156,36 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .empty{text-align:center;padding:50px 20px;color:var(--txt3);font-family:var(--ff-t);font-style:italic;font-size:18px}
 .center-load{display:flex;align-items:center;justify-content:center;min-height:300px;color:var(--txt3);gap:10px;font-family:var(--ff-t);font-style:italic}
+
+/* ── Téléphone et tablette : barre d'onglets en bas, cibles tactiles (v8) ── */
+@media(max-width:820px){
+  html,body{overflow-x:hidden}
+  .shell{display:block}
+  .side{position:fixed;left:0;right:0;bottom:0;width:auto;z-index:60;flex-direction:row;align-items:stretch;border-right:0;border-top:1px solid var(--gold-line2);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -6px 18px rgba(0,0,0,.25)}
+  .side-head{display:none}
+  .nav{display:flex;flex:1;min-width:0;overflow-x:auto;padding:0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a,.nav a span{display:flex}
+  .nav a{flex:0 0 auto;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:74px;min-height:58px;padding:6px 4px;border-left:0;border-top:2px solid transparent;font-size:10px;line-height:1.15;text-align:center;white-space:normal}
+  .nav a.active{border-top-color:var(--gold);border-left-color:transparent}
+  .nav .ico{font-size:20px;width:auto;justify-content:center}
+  .side-foot{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:4px 6px;border-top:0;border-left:1px solid var(--gold-line)}
+  .side-foot .who,.side-foot .lbl{display:none}
+  .theme-toggle{margin:0;width:44px;height:44px;padding:0;font-size:16px}
+  .main{padding:14px 14px calc(86px + env(safe-area-inset-bottom));max-width:none}
+  .vhead{position:sticky;top:0;z-index:40;background:var(--deep);margin:-14px -14px 16px;padding:10px 14px;border-bottom:1px solid var(--gold-line)}
+  .vtitle{font-size:23px}
+  .btn{min-height:44px;padding:10px 16px}
+  .fi,textarea.fi,select.fi,.media-search{font-size:16px;min-height:44px}
+  .fl{font-size:12px}
+  .frow>div{min-width:100%}
+  .row{gap:8px;font-size:13px;padding:12px 6px;flex-wrap:wrap}
+  .row.head{display:none}
+  .preview{padding:18px 14px;min-height:0}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:92vw}
+  #toast:not(.show){visibility:hidden}
+}
+@media(max-width:820px) and (display-mode:standalone){ .main{padding-top:calc(14px + env(safe-area-inset-top))} }
 </style>
 </head>
 <body>
@@ -161,6 +198,7 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
     <p class="login-text">Ici se règlent les aiguilles.<br>Identifiez-vous pour entrer dans l'atelier.</p>
     <button class="btn solid" id="loginBtn">S'identifier avec GitHub</button>
     <div class="login-err" id="loginErr"></div>
+    <button class="btn ghost" id="installBtnLogin" style="display:none;margin-top:14px">Installer l'application</button>
   </div>
 </div>
 
@@ -190,6 +228,7 @@ textarea.fi{resize:vertical;line-height:1.7;font-size:15px}
         <div class="lbl" style="font-size:9px;letter-spacing:.1em;color:var(--txt4)">CONNECTÉ</div>
         <div class="who" id="whoami">…</div>
         <button class="theme-toggle" id="themeToggle"><span id="themeIcon">&#9788;</span> <span class="lbl">Thème</span></button>
+        <button class="theme-toggle" id="installBtn" style="display:none" title="Installer L'Horloger sur cet appareil"><span>&#8681;</span> <span class="lbl">Installer</span></button>
       </div>
     </aside>
 
@@ -286,8 +325,10 @@ function startLogin(){
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Connexion…';
 
+  /* Application installée (téléphone) : pas de pop-up, on passe par une redirection. */
+  if(isStandalone()){ location.href = '/api/auth?mode=redirect'; return; }
   var popup = window.open('/api/auth', 'horloger-auth', 'width=680,height=760');
-  if(!popup){ errEl.textContent = 'Autorisez les fenêtres pop-up puis réessayez.'; resetLoginBtn(); return; }
+  if(!popup){ location.href = '/api/auth?mode=redirect'; return; }
 
   function onMsg(e){
     var d = e.data;
@@ -308,6 +349,14 @@ function startLogin(){
     }
   }
   window.addEventListener('message', onMsg);
+}
+
+function isStandalone(){
+  try{
+    if(window.navigator.standalone === true) return true;
+    if(window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
+  }catch(e){}
+  return false;
 }
 
 function resetLoginBtn(){
@@ -2514,6 +2563,17 @@ function openApp(){
 
 /* ── Câblage global ── */
 document.getElementById('loginBtn').addEventListener('click', startLogin);
+/* Installation sur l'appareil (Chrome Android / ordinateur) : bouton affiché seulement si possible */
+(function(){
+  var deferred = null, btns = ['installBtn','installBtnLogin'].map(function(id){ return document.getElementById(id); });
+  function show(v){ btns.forEach(function(b){ if(b) b.style.display = v ? '' : 'none'; }); }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; show(true); });
+  window.addEventListener('appinstalled', function(){ deferred = null; show(false); if(typeof toast==='function') toast('L\u2019Horloger est installé.', 'ok'); });
+  btns.forEach(function(b){ if(b) b.addEventListener('click', function(){
+    if(!deferred) return; deferred.prompt();
+    deferred.userChoice.then(function(){ deferred = null; show(false); }, function(){});
+  }); });
+})();
 document.getElementById('themeToggle').addEventListener('click', function(){
   var cur = document.documentElement.getAttribute('data-theme')==='light' ? 'light' : 'dark';
   applyTheme(cur==='light' ? 'dark' : 'light');

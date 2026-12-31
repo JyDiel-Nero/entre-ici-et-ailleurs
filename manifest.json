@@ -1,17 +1,58 @@
 {
+  "id": "/",
   "name": "JyDiel In-Time — Entre ici et ailleurs",
   "short_name": "JyDiel In-Time",
   "description": "Poésie, prière & méditation par J.Y.D.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#03050A",
   "theme_color": "#C9A96E",
   "orientation": "any",
   "icons": [
-    { "src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
-  "categories": ["books", "entertainment"],
-  "lang": "fr"
+  "shortcuts": [
+    {
+      "name": "L'Horloger (atelier)",
+      "short_name": "L'Horloger",
+      "description": "Écrire et gérer le site",
+      "url": "/horloger/",
+      "icons": [
+        {
+          "src": "/images/horloger-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "categories": [
+    "books",
+    "entertainment"
+  ],
+  "lang": "fr",
+  "dir": "ltr",
+  "prefer_related_applications": false
 }

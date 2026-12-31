@@ -32,6 +32,15 @@
 /manifest.json
   Cache-Control: public, max-age=0, must-revalidate
 
+/horloger/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Vérification de l'application Android (fichier assetlinks.json, à déposer plus tard)
+/.well-known/*
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+
 # --- FICHIERS STABLES : cache long pour la vitesse ---
 # Une image publiée ne change plus ; on la garde 30 jours.
 /images/*
