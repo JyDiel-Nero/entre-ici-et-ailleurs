@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "com.jydielintime.twa",
-        "sha256_cert_fingerprints": ["E7:EE:42:39:F6:AF:DA:A0:47:45:A2:6C:1F:89:BC:5A:62:57:04:D7:E4:3F:C3:D2:63:F0:05:42:5F:55:83:0D"]
+        "sha256_cert_fingerprints": ["11:24:16:E6:C4:2B:AD:C9:CC:17:6F:D8:B8:6F:B1:CD:4A:37:FB:2A:13:61:28:EF:E0:AB:82:2F:0B:4F:13:DC"]
       }
     }]
