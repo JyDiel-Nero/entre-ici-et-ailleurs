@@ -851,6 +851,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offse
   color:var(--gold);
   transform:rotate(90deg) scale(1.1);
 }
+/* v10 : encart de bienvenue lisible dans les thèmes clairs (tous sauf Nuit) */
+[data-theme] #welcomeOverlay{
+  background:radial-gradient(ellipse at center,rgba(255,255,255,.15) 0%,rgba(0,0,0,.18) 100%);
+  backdrop-filter:blur(6px) brightness(.92);-webkit-backdrop-filter:blur(6px) brightness(.92);
+}
+[data-theme] #welcomeBox{
+  background:linear-gradient(160deg,var(--deep) 0%,var(--mid) 100%);
+  border:1px solid var(--g3);
+  box-shadow:0 20px 60px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.6);
+}
+[data-theme] .welcome-text{color:var(--txt2)}
+[data-theme] #welcomeClose{color:var(--g3)}
+[data-theme] .welcome-btn{border-color:var(--g3)}
+[data-theme] .welcome-btn:hover{background:var(--night)}
 
 </style>
 <script type="application/ld+json">
